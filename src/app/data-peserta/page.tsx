@@ -3,11 +3,6 @@
 import { useEffect, useState } from 'react';
 import { apiRequest, Category, displayCategory, Participant } from '../../lib/api';
 
-type ParticipantPage = {
-  data: Participant[];
-  meta?: { page: number; limit: number; total: number; totalPages: number };
-};
-
 const categories: Array<{ label: string; value: Category | '' }> = [
   { label: 'Semua', value: '' },
   { label: 'Balita', value: 'BALITA' },

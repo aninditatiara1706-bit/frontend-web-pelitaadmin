@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest, QueueRecord, Schedule as ApiSchedule } from '../../lib/api';
+import { useSession } from '../../hooks/use-session';
 
 interface Schedule {
   id: string;
@@ -68,6 +69,8 @@ const YEARS = [2024, 2025, 2026, 2027, 2028];
 const DAYS_OF_WEEK = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
 export default function JadwalPosyanduPage() {
+  const { user } = useSession();
+  const isAdmin = user?.role === 'ADMIN';
 
   const today = new Date();
   const { day: realDay, month: realMonth, year: realYear } = jakartaDateParts(today);
@@ -88,8 +91,6 @@ export default function JadwalPosyanduPage() {
   const [errorMessage, setErrorMessage] = useState('');
 
   const loadSchedules = useCallback(async () => {
-    setIsLoading(true);
-    setErrorMessage('');
     try {
       const [response, queueResponse] = await Promise.all([
         apiRequest<ApiSchedule[]>('/jadwal'),
@@ -105,7 +106,7 @@ export default function JadwalPosyanduPage() {
   }, []);
 
   useEffect(() => {
-    void loadSchedules();
+    void Promise.resolve().then(loadSchedules);
   }, [loadSchedules]);
 
   const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
@@ -241,7 +242,7 @@ export default function JadwalPosyanduPage() {
   }
 
   return (
-    <div className="w-full bg-white min-h-screen p-6 md:p-10 font-sans text-gray-800">
+    <div className="w-full bg-transparent min-h-screen p-6 md:p-10 font-sans text-gray-800">
       
       {/* Header Halaman - Ketebalan Judul Disesuaikan */}
       <div className="flex justify-between items-center mb-6 max-w-5xl mx-auto">
@@ -264,7 +265,7 @@ export default function JadwalPosyanduPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start max-w-5xl mx-auto">
         
         {/* Widget Kalender (Kiri) */}
-        <div className="lg:col-span-4 border border-gray-200 rounded-2xl p-4 bg-white shadow-xs">
+        <div className="lg:col-span-4 border border-gray-200 rounded-2xl p-4 bg-transparent shadow-xs">
           
           {/* Header Kalender */}
           <div className="flex items-center justify-between mb-4 px-1">
@@ -281,7 +282,7 @@ export default function JadwalPosyanduPage() {
               <select
                 value={currentMonth}
                 onChange={(e) => setCurrentMonth(Number(e.target.value))}
-                className="bg-gray-50 border border-gray-200 rounded-md px-2 py-1 text-xs font-medium cursor-pointer focus:outline-none focus:ring-1 focus:ring-purple-400"
+                className="bg-transparent border border-gray-200 rounded-md px-2 py-1 text-xs font-medium cursor-pointer focus:outline-none focus:ring-1 focus:ring-purple-400"
               >
                 {MONTHS.map((month, idx) => (
                   <option key={month} value={idx}>
@@ -293,7 +294,7 @@ export default function JadwalPosyanduPage() {
               <select
                 value={currentYear}
                 onChange={(e) => setCurrentYear(Number(e.target.value))}
-                className="bg-gray-50 border border-gray-200 rounded-md px-2 py-1 text-xs font-medium cursor-pointer focus:outline-none focus:ring-1 focus:ring-purple-400"
+                className="bg-transparent border border-gray-200 rounded-md px-2 py-1 text-xs font-medium cursor-pointer focus:outline-none focus:ring-1 focus:ring-purple-400"
               >
                 {YEARS.map((year) => (
                   <option key={year} value={year}>
@@ -335,9 +336,11 @@ export default function JadwalPosyanduPage() {
                       type="button"
                       onClick={() => setSelectedDay(item.day)}
                       className={`w-7 h-7 flex items-center justify-center rounded-lg text-xs transition-all cursor-pointer ${
-                        isSelected || hasSchedule
+                        isSelected
                           ? 'bg-[#7E3AF2] text-white font-bold shadow-xs'
-                          : 'text-gray-700 hover:bg-purple-50'
+                          : hasSchedule
+                            ? 'bg-transparent font-semibold text-[#7E3AF2] hover:bg-purple-50'
+                            : 'text-gray-700 hover:bg-purple-50'
                       }`}
                     >
                       {item.day}
@@ -482,12 +485,14 @@ export default function JadwalPosyanduPage() {
             </div>
 
             <div className="flex justify-between items-center pt-5 mt-4 border-t border-gray-100">
-              <button
-                onClick={() => handleDeleteSchedule(selectedSchedule.id)}
-                className="text-red-500 hover:text-red-700 text-xs font-bold px-3 py-2 rounded-lg hover:bg-red-50 transition-all cursor-pointer"
-              >
-                Hapus Jadwal
-              </button>
+              {isAdmin && (
+                <button
+                  onClick={() => handleDeleteSchedule(selectedSchedule.id)}
+                  className="text-red-500 hover:text-red-700 text-xs font-bold px-3 py-2 rounded-lg hover:bg-red-50 transition-all cursor-pointer"
+                >
+                  Hapus Jadwal
+                </button>
+              )}
 
               <button
                 onClick={() => setSelectedSchedule(null)}

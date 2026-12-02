@@ -1,33 +1,35 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { apiRequest, ApiUser } from '../../../../lib/api';
 import Image from 'next/image';
 
-export default function LoginPage() {
+export default function LoginPage({
+  role,
+  sessionExpired,
+}: {
+  role: 'ADMIN' | 'KADER';
+  sessionExpired: boolean;
+}) {
   const router = useRouter();
-  const [email, setEmail] = useState('aninditatiara1706@gmail.com');
+  const [selectedRole, setSelectedRole] = useState(role);
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [sessionExpired, setSessionExpired] = useState(false);
-
-  useEffect(() => {
-    setSessionExpired(new URLSearchParams(window.location.search).get('reason') === 'session');
-  }, []);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
     setIsSubmitting(true);
     try {
-      await apiRequest<{ user: ApiUser }>('/auth/login', {
+      const response = await apiRequest<{ token: string; user: ApiUser }>('/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, role: selectedRole }),
       });
-      router.replace('/dashboard');
+      router.replace(response.data.user.role === 'ADMIN' ? '/superadmin/rekapitulasi' : '/dashboard');
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Login gagal.');
     } finally {
@@ -38,7 +40,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
 
-      <div className="bg-white p-7 rounded-3xl shadow-xl max-w-sm w-full text-center border border-gray-100">
+      <div className="w-full max-w-xl rounded-3xl border border-gray-100 bg-white p-7 text-center shadow-xl sm:p-10">
         
         <div className="flex flex-col items-center justify-center mb-3">
           <div className="w-16 h-16 relative flex items-center justify-center">
@@ -56,8 +58,6 @@ export default function LoginPage() {
           </span>
         </div>
 
-        <h1 className="text-xl font-bold text-black mb-6">Login Admin</h1>
-
         <form onSubmit={handleLogin} className="space-y-4">
           {sessionExpired && (
             <p role="alert" className="rounded-xl bg-amber-50 px-3 py-2 text-left text-xs text-amber-800">
@@ -71,6 +71,22 @@ export default function LoginPage() {
           )}
 
           <div>
+            <label htmlFor="role" className="mb-2 block text-left text-sm font-medium text-gray-800">
+              Masuk sebagai
+            </label>
+            <select
+              id="role"
+              name="role"
+              value={selectedRole}
+              onChange={(e) => setSelectedRole(e.target.value === 'ADMIN' ? 'ADMIN' : 'KADER')}
+              className="w-full rounded-2xl border border-purple-100 bg-purple-50/50 px-4 py-4 text-base text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400"
+            >
+              <option value="KADER">Kader</option>
+              <option value="ADMIN">Super Admin</option>
+            </select>
+          </div>
+
+          <div>
             <input
               name="email"
               type="email"
@@ -81,7 +97,7 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-2.5 rounded-xl bg-purple-50/50 border border-purple-100 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 text-gray-800"
+              className="w-full rounded-2xl border border-purple-100 bg-purple-50/50 px-4 py-4 text-base text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400"
             />
           </div>
 
@@ -94,7 +110,7 @@ export default function LoginPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full pl-4 pr-10 py-2.5 rounded-xl bg-purple-50/50 border border-purple-100 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400 text-gray-800"
+              className="w-full rounded-2xl border border-purple-100 bg-purple-50/50 py-4 pl-4 pr-10 text-base text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-400"
             />
             
             <button
@@ -120,7 +136,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#8648BB] to-[#C75BD5] text-white font-semibold text-sm shadow-md hover:opacity-90 transition cursor-pointer mt-2 disabled:cursor-wait disabled:opacity-60"
+            className="mt-2 w-full rounded-2xl bg-gradient-to-r from-[#8648BB] to-[#C75BD5] py-4 text-base font-semibold text-white shadow-md transition hover:opacity-90 disabled:cursor-wait disabled:opacity-60"
           >
             {isSubmitting ? 'Memeriksa...' : 'Masuk'}
           </button>

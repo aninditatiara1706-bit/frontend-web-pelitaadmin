@@ -1,5 +1,6 @@
-import { redirect } from 'next/navigation';
+import { redirect } from "next/navigation";
 
 export default function HasilPemeriksaanPage() {
-  redirect('/pendaftaran-antrean');
+  redirect("/pendaftaran-antrean");
 }
+
