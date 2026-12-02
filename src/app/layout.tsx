@@ -13,7 +13,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="id">
+    <html lang="id" data-scroll-behavior="smooth">
       <body className="bg-gray-50 font-sans antialiased">
         <AppLayout>{children}</AppLayout>
       </body>

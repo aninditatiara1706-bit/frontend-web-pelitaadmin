@@ -35,14 +35,13 @@ export default function PendaftaranAntreanPage() {
   const [notice, setNotice] = useState('');
 
   const loadData = useCallback(async () => {
-    setIsLoading(true);
-    setErrorMessage('');
     try {
       const [queueResponse, participantResponse, scheduleResponse] = await Promise.all([
         apiRequest<QueueRecord[]>('/antrean?status=MENUNGGU,DIPERIKSA,SELESAI'),
         apiRequest<Participant[]>('/peserta?page=1&limit=100'),
         apiRequest<Schedule[]>('/jadwal'),
       ]);
+      setErrorMessage('');
       setQueues(queueResponse.data);
       setParticipants(participantResponse.data);
       setSchedules(scheduleResponse.data);
@@ -57,7 +56,7 @@ export default function PendaftaranAntreanPage() {
   }, []);
 
   useEffect(() => {
-    void loadData();
+    void Promise.resolve().then(loadData);
   }, [loadData]);
 
   const filteredQueues = useMemo(() => {
@@ -88,6 +87,7 @@ export default function PendaftaranAntreanPage() {
       });
       setNotice('Status antrean berhasil diperbarui.');
       setIsModalOpen(false);
+      setIsLoading(true);
       await loadData();
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Gagal mengubah status antrean.');
@@ -106,6 +106,7 @@ export default function PendaftaranAntreanPage() {
         body: JSON.stringify({ pesertaId: newParticipantId, jadwalId: newScheduleId }),
       });
       setNotice('Peserta berhasil didaftarkan ke antrean.');
+      setIsLoading(true);
       await loadData();
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Gagal mendaftarkan antrean.');
@@ -165,7 +166,7 @@ export default function PendaftaranAntreanPage() {
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <input type="search" value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Cari nama / nomor antrean" className="w-full max-w-sm rounded-xl border border-gray-300 px-4 py-2.5 text-sm focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-100" />
         <div className="flex gap-2">
-          <button type="button" onClick={() => void loadData()} disabled={isLoading} className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 disabled:opacity-50">Muat ulang</button>
+          <button type="button" onClick={() => { setIsLoading(true); void loadData(); }} disabled={isLoading} className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 disabled:opacity-50">Muat ulang</button>
           <button type="button" disabled={!nextQueue || Boolean(currentQueue) || isSaving} onClick={() => nextQueue && void updateStatus(nextQueue.id, 'DIPERIKSA')} className="rounded-xl border-2 border-[#7E3AF2] px-4 py-2.5 text-sm font-bold text-[#7E3AF2] disabled:cursor-not-allowed disabled:opacity-50">
             {currentQueue ? `Sedang periksa A-${currentQueue.noAntrean}` : nextQueue ? `Panggil A-${nextQueue.noAntrean}` : 'Tidak ada antrean menunggu'}
           </button>

@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { apiRequest, ApiUser, QueueRecord, Schedule } from '../../lib/api';
+import { apiRequest, QueueRecord, Schedule } from '../../lib/api';
+import { useSession } from '../../hooks/use-session';
 
 type Stats = { totalPeserta: number };
 type Summary = { total: { terdaftar: number; diperiksa: number; belumDiperiksa: number } };
@@ -13,7 +14,7 @@ function dateKey(value: string | Date) {
 }
 
 export default function Dashboard() {
-  const [user, setUser] = useState<ApiUser | null>(null);
+  const { user } = useSession();
   const [stats, setStats] = useState<Stats | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [queues, setQueues] = useState<QueueRecord[]>([]);
@@ -26,15 +27,13 @@ export default function Dashboard() {
     let active = true;
     async function loadDashboard() {
       try {
-        const [userResponse, statsResponse, summaryResponse, queueResponse, scheduleResponse] = await Promise.all([
-          apiRequest<ApiUser>('/auth/me'),
+        const [statsResponse, summaryResponse, queueResponse, scheduleResponse] = await Promise.all([
           apiRequest<Stats>(`/rekapitulasi/stats?periode=${period}`),
           apiRequest<Summary>(`/rekapitulasi/summary?periode=${period}`),
           apiRequest<QueueRecord[]>('/antrean'),
           apiRequest<Schedule[]>('/jadwal'),
         ]);
         if (!active) return;
-        setUser(userResponse.data);
         setStats(statsResponse.data);
         setSummary(summaryResponse.data);
         setQueues(queueResponse.data);
