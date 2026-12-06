@@ -1,10 +1,16 @@
+
 'use client';
 
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
 import ParticipantAvatar from '../../../components/ParticipantAvatar';
-import { apiRequest, Examination, QueueRecord, displayCategory } from '../../../lib/api';
+import {
+  apiRequest,
+  Examination,
+  QueueRecord,
+  displayCategory,
+} from '../../../lib/api';
 
 type CategoryKey = 'BALITA' | 'IBU_HAMIL' | 'LANSIA';
 type QueueStatus = QueueRecord['status'];
@@ -20,20 +26,36 @@ type HasilPemeriksaanProps = {
   id?: string;
 };
 
-const VALID_QUEUE_STATUSES: QueueStatus[] = ['SELESAI', 'MENUNGGU', 'DIPERIKSA', 'BATAL'];
+const VALID_QUEUE_STATUSES: QueueStatus[] = [
+  'SELESAI',
+  'MENUNGGU',
+  'DIPERIKSA',
+  'BATAL',
+];
 
 function normalizeQueueStatus(rawStatus: unknown): QueueStatus {
   const normalized = String(rawStatus ?? 'SELESAI').toUpperCase();
+
   if (VALID_QUEUE_STATUSES.includes(normalized as QueueStatus)) {
     return normalized as QueueStatus;
   }
+
   return 'SELESAI';
 }
 
 function resolveCategoryKey(rawCategory?: string): CategoryKey {
-  const normalized = (rawCategory ?? '').toUpperCase().replace(/[\s-]+/g, '_');
-  if (normalized.includes('IBU') || normalized.includes('HAMIL')) return 'IBU_HAMIL';
-  if (normalized.includes('LANSIA')) return 'LANSIA';
+  const normalized = (rawCategory ?? '')
+    .toUpperCase()
+    .replace(/[\s-]+/g, '_');
+
+  if (normalized.includes('IBU') || normalized.includes('HAMIL')) {
+    return 'IBU_HAMIL';
+  }
+
+  if (normalized.includes('LANSIA')) {
+    return 'LANSIA';
+  }
+
   return 'BALITA';
 }
 
@@ -43,31 +65,53 @@ function resolveBackendBaseUrl(): string {
     process.env.NEXT_PUBLIC_BACKEND_URL ||
     process.env.NEXT_PUBLIC_API_BASE_URL ||
     '';
+
   if (envUrl) {
     return envUrl.replace(/\/api\/?$/, '').replace(/\/+$/, '');
   }
+
   if (typeof window !== 'undefined') {
     return `${window.location.protocol}//${window.location.hostname}:4000`;
   }
+
   return 'http://localhost:4000';
 }
 
 function resolveAvatarUrl(...sources: Array<unknown>): string {
-  const candidateKeys = ['avatar', 'avatarUrl', 'avatar_url', 'foto', 'fotoUrl', 'foto_url', 'fotoProfil', 'image', 'imageUrl'];
+  const candidateKeys = [
+    'avatar',
+    'avatarUrl',
+    'avatar_url',
+    'foto',
+    'fotoUrl',
+    'foto_url',
+    'fotoProfil',
+    'image',
+    'imageUrl',
+  ];
 
   for (const src of sources) {
     if (!src) continue;
+
     if (typeof src === 'string') {
       const trimmed = src.trim();
+
       if (!trimmed) continue;
-      if (/^(https?:\/\/|data:|blob:)/i.test(trimmed)) return trimmed;
+
+      if (/^(https?:\/\/|data:|blob:)/i.test(trimmed)) {
+        return trimmed;
+      }
+
       const base = resolveBackendBaseUrl();
       return `${base}/${trimmed.replace(/^\/+/, '')}`;
     }
+
     if (typeof src === 'object') {
       const obj = src as Record<string, unknown>;
+
       for (const key of candidateKeys) {
         const val = obj[key];
+
         if (typeof val === 'string' && val.trim()) {
           return resolveAvatarUrl(val);
         }
@@ -110,11 +154,20 @@ function ParticipantPhoto({
   return <ParticipantAvatar name={name} size={size} />;
 }
 
-function formatSubtitle(queue: QueueRecord, categoryKey: CategoryKey): string {
+function formatSubtitle(
+  queue: QueueRecord,
+  categoryKey: CategoryKey,
+): string {
   const label =
     displayCategory(queue.peserta.kategori) ||
-    (categoryKey === 'IBU_HAMIL' ? 'Ibu Hamil' : categoryKey === 'LANSIA' ? 'Lansia' : 'Balita');
+    (categoryKey === 'IBU_HAMIL'
+      ? 'Ibu Hamil'
+      : categoryKey === 'LANSIA'
+        ? 'Lansia'
+        : 'Balita');
+
   const peserta = queue.peserta as Record<string, unknown>;
+
   const ageText =
     typeof peserta.usiaLabel === 'string' && peserta.usiaLabel.trim()
       ? peserta.usiaLabel
@@ -127,7 +180,96 @@ function formatSubtitle(queue: QueueRecord, categoryKey: CategoryKey): string {
   return ageText ? `${label} - ${ageText}` : label;
 }
 
-function HasilPemeriksaanContent({ id: propId }: HasilPemeriksaanProps) {
+// ==========================================
+// HELPER MENAMPILKAN NILAI
+// ==========================================
+
+function getText(
+  form: Record<string, string>,
+  examination: Record<string, unknown>,
+  formKey: string,
+  dbKey: string,
+): string {
+  const formValue = form[formKey];
+
+  if (formValue != null && String(formValue).trim() !== '') {
+    return String(formValue);
+  }
+
+  const dbValue = examination[dbKey];
+
+  if (dbValue == null || String(dbValue).trim() === '') {
+    return '';
+  }
+
+  return String(dbValue);
+}
+
+function getBloodPressure(
+  form: Record<string, string>,
+  examination: Record<string, unknown>,
+): string {
+  if (form.bloodPressure?.trim()) {
+    return form.bloodPressure;
+  }
+
+  const systolic = examination.tekananSistolik;
+  const diastolic = examination.tekananDiastolik;
+
+  if (systolic != null && diastolic != null) {
+    return `${systolic}/${diastolic}`;
+  }
+
+  return '';
+}
+
+function getBooleanText(value: unknown): string {
+  if (value === true) return 'Ya';
+  if (value === false) return 'Tidak';
+  return '-';
+}
+
+function DetailRow({
+  label,
+  value,
+}: {
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex items-start justify-between gap-4 border-b border-slate-100 py-2 last:border-0">
+      <span className="text-xs text-slate-600">{label}</span>
+      <span className="text-right text-xs font-semibold text-slate-900">
+        {value || '-'}
+      </span>
+    </div>
+  );
+}
+
+function DetailSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="mt-5">
+      <h3 className="mb-2 text-sm font-bold text-slate-900">
+        {title}
+      </h3>
+      <div>{children}</div>
+    </div>
+  );
+}
+
+// ==========================================
+// KOMPONEN UTAMA
+// ==========================================
+
+function HasilPemeriksaanContent({
+  id: propId,
+}: HasilPemeriksaanProps) {
   const params = useParams<{ id?: string }>();
   const searchParams = useSearchParams();
 
@@ -137,9 +279,17 @@ function HasilPemeriksaanContent({ id: propId }: HasilPemeriksaanProps) {
   const queryExamId = searchParams?.get('examId') ?? recordId;
 
   const [queue, setQueue] = useState<QueueRecord | null>(null);
-  const [examination, setExamination] = useState<Record<string, unknown>>({});
-  const [formData, setFormData] = useState<Record<string, string>>({});
+  const [examination, setExamination] = useState<
+    Record<string, unknown>
+  >({});
+  const [formData, setFormData] = useState<
+    Record<string, string>
+  >({});
   const [isLoading, setIsLoading] = useState(true);
+
+  // ==========================================
+  // MEMUAT DATA HASIL PEMERIKSAAN
+  // ==========================================
 
   useEffect(() => {
     let active = true;
@@ -151,36 +301,51 @@ function HasilPemeriksaanContent({ id: propId }: HasilPemeriksaanProps) {
       }
 
       let cached: StoredDetailPayload | null = null;
+
       if (typeof window !== 'undefined') {
         const candidateKeys = [
           `hasil-pemeriksaan:${recordId}`,
-          queryExamId ? `hasil-pemeriksaan:${queryExamId}` : '',
-          queryPesertaId && queryJadwalId ? `hasil-pemeriksaan:${queryPesertaId}:${queryJadwalId}` : '',
+          queryExamId
+            ? `hasil-pemeriksaan:${queryExamId}`
+            : '',
+          queryPesertaId && queryJadwalId
+            ? `hasil-pemeriksaan:${queryPesertaId}:${queryJadwalId}`
+            : '',
         ].filter(Boolean);
 
         for (const key of candidateKeys) {
           const raw = window.sessionStorage.getItem(key);
-          if (raw) {
-            try {
-              const parsed = JSON.parse(raw) as StoredDetailPayload;
-              if (parsed?.queue) {
-                cached = parsed;
-                break;
-              }
-            } catch {
-              // abaikan JSON rusak
+
+          if (!raw) continue;
+
+          try {
+            const parsed = JSON.parse(
+              raw,
+            ) as StoredDetailPayload;
+
+            if (parsed?.queue) {
+              cached = parsed;
+              break;
             }
+          } catch {
+            // Abaikan cache yang tidak valid.
           }
         }
       }
 
       if (cached?.queue) {
         if (!active) return;
+
         setQueue({
           ...cached.queue,
-          tanggal: cached.queue.tanggal ?? new Date().toISOString(),
-          status: normalizeQueueStatus(cached.queue.status),
+          tanggal:
+            cached.queue.tanggal ??
+            new Date().toISOString(),
+          status: normalizeQueueStatus(
+            cached.queue.status,
+          ),
         });
+
         setFormData(cached.form ?? {});
         setExamination(cached.examination ?? {});
         setIsLoading(false);
@@ -190,38 +355,77 @@ function HasilPemeriksaanContent({ id: propId }: HasilPemeriksaanProps) {
       try {
         if (queryPesertaId && queryJadwalId) {
           const listRes = await apiRequest<Examination[]>(
-            `/pemeriksaan?pesertaId=${encodeURIComponent(queryPesertaId)}&jadwalId=${encodeURIComponent(queryJadwalId)}`,
+            `/pemeriksaan?pesertaId=${encodeURIComponent(
+              queryPesertaId,
+            )}&jadwalId=${encodeURIComponent(
+              queryJadwalId,
+            )}`,
           );
-          const list = Array.isArray(listRes.data) ? listRes.data : [];
+
+          const list = Array.isArray(listRes.data)
+            ? listRes.data
+            : [];
+
           const matched =
-            list.find((row) => String(row.id) === String(queryExamId)) ??
-            list.find((row) => String(row.id) === String(recordId)) ??
+            list.find(
+              (row) =>
+                String(row.id) === String(queryExamId),
+            ) ??
+            list.find(
+              (row) =>
+                String(row.id) === String(recordId),
+            ) ??
             list[0];
 
           if (matched && active) {
-            const rawExam = matched as Record<string, unknown>;
-            const pesertaObj = (rawExam.peserta ?? {}) as Record<string, unknown>;
-            const jadwalObj = (rawExam.jadwal ?? {}) as Record<string, unknown>;
+            const rawExam = matched as Record<
+              string,
+              unknown
+            >;
+
+            const pesertaObj = (
+              rawExam.peserta ?? {}
+            ) as Record<string, unknown>;
+
+            const jadwalObj = (
+              rawExam.jadwal ?? {}
+            ) as Record<string, unknown>;
 
             const builtQueue: QueueRecord = {
               id: String(rawExam.antreanId ?? recordId),
-              pesertaId: String(rawExam.pesertaId ?? queryPesertaId),
-              jadwalId: String(rawExam.jadwalId ?? queryJadwalId),
-              noAntrean: Number(rawExam.noAntrean ?? 0),
-              tanggal: String(rawExam.tanggalPemeriksaan ?? rawExam.tanggal ?? new Date().toISOString()),
-              status: normalizeQueueStatus(rawExam.statusPemeriksaan ?? rawExam.status),
+              pesertaId: String(
+                rawExam.pesertaId ?? queryPesertaId,
+              ),
+              jadwalId: String(
+                rawExam.jadwalId ?? queryJadwalId,
+              ),
+              noAntrean: Number(
+                rawExam.noAntrean ?? 0,
+              ),
+              tanggal: String(
+                rawExam.tanggalPemeriksaan ??
+                  rawExam.tanggal ??
+                  new Date().toISOString(),
+              ),
+              status: normalizeQueueStatus(
+                rawExam.statusPemeriksaan ?? rawExam.status,
+              ),
               peserta: pesertaObj as QueueRecord['peserta'],
               jadwal: jadwalObj as QueueRecord['jadwal'],
             };
 
             setQueue(builtQueue);
             setExamination(rawExam);
-            if (typeof window !== 'undefined') {
-              window.sessionStorage.setItem(
-                `hasil-pemeriksaan:${recordId}`,
-                JSON.stringify({ queue: builtQueue, examination: rawExam }),
-              );
-            }
+            setFormData({});
+
+            window.sessionStorage.setItem(
+              `hasil-pemeriksaan:${recordId}`,
+              JSON.stringify({
+                queue: builtQueue,
+                examination: rawExam,
+              }),
+            );
+
             return;
           }
         }
@@ -235,20 +439,52 @@ function HasilPemeriksaanContent({ id: propId }: HasilPemeriksaanProps) {
     }
 
     void load();
+
     return () => {
       active = false;
     };
-  }, [recordId, queryPesertaId, queryJadwalId, queryExamId]);
+  }, [
+    recordId,
+    queryPesertaId,
+    queryJadwalId,
+    queryExamId,
+  ]);
+
+  // ==========================================
+  // HAPUS CACHE KETIKA KEMBALI
+  // ==========================================
 
   const clearCachedResult = () => {
     if (typeof window === 'undefined') return;
-    if (recordId) window.sessionStorage.removeItem(`hasil-pemeriksaan:${recordId}`);
-    if (queryExamId) window.sessionStorage.removeItem(`hasil-pemeriksaan:${queryExamId}`);
-    if (queue?.id) window.sessionStorage.removeItem(`hasil-pemeriksaan:${queue.id}`);
+
+    if (recordId) {
+      window.sessionStorage.removeItem(
+        `hasil-pemeriksaan:${recordId}`,
+      );
+    }
+
+    if (queryExamId) {
+      window.sessionStorage.removeItem(
+        `hasil-pemeriksaan:${queryExamId}`,
+      );
+    }
+
+    if (queue?.id) {
+      window.sessionStorage.removeItem(
+        `hasil-pemeriksaan:${queue.id}`,
+      );
+    }
+
     if (queryPesertaId && queryJadwalId) {
-      window.sessionStorage.removeItem(`hasil-pemeriksaan:${queryPesertaId}:${queryJadwalId}`);
+      window.sessionStorage.removeItem(
+        `hasil-pemeriksaan:${queryPesertaId}:${queryJadwalId}`,
+      );
     }
   };
+
+  // ==========================================
+  // LOADING
+  // ==========================================
 
   if (isLoading) {
     return (
@@ -258,190 +494,428 @@ function HasilPemeriksaanContent({ id: propId }: HasilPemeriksaanProps) {
     );
   }
 
+  // ==========================================
+  // DATA TIDAK DITEMUKAN
+  // ==========================================
+
   if (!queue) {
     return (
       <main className="min-h-screen bg-[#FAF9FC] px-4 py-8 sm:px-8">
-        <div className="mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-          <h1 className="text-lg font-bold text-slate-900">Data hasil pemeriksaan tidak ditemukan</h1>
+        <div className="mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
+          <h1 className="text-lg font-bold text-slate-900">
+            Data hasil pemeriksaan tidak ditemukan
+          </h1>
+
           <Link
-            href={queryPesertaId ? '/rekapitulasi' : '/pendaftaran-antrean'}
+            href={
+              queryPesertaId
+                ? '/rekapitulasi'
+                : '/pendaftaran-antrean'
+            }
             className="mt-5 inline-flex h-11 items-center justify-center rounded-xl bg-gradient-to-r from-[#7E3AF2] to-[#C44ED7] px-6 text-sm font-bold text-white"
           >
-            {queryPesertaId ? 'Kembali ke rekapitulasi' : 'Kembali ke antrean'}
+            {queryPesertaId
+              ? 'Kembali ke rekapitulasi'
+              : 'Kembali ke antrean'}
           </Link>
         </div>
       </main>
     );
   }
 
-  const categoryKey = resolveCategoryKey(queue.peserta.kategori);
-  const avatarUrl = resolveAvatarUrl(queue.peserta, examination, queue);
+  // ==========================================
+  // MENGAMBIL SELURUH FIELD
+  // ==========================================
 
-  const weight = formData.weight || (examination.beratBadan != null ? String(examination.beratBadan) : '');
-  const height = formData.height || (examination.tinggiBadan != null ? String(examination.tinggiBadan) : '');
-  const headCircumference =
-    formData.headCircumference || (examination.lingkarKepala != null ? String(examination.lingkarKepala) : '');
-  const statusBadgeText =
-    formData.growthStatus ||
-    (typeof examination.statusPertumbuhan === 'string' && examination.statusPertumbuhan) ||
-    'Sesuai Usia';
+  const categoryKey = resolveCategoryKey(
+    queue.peserta.kategori,
+  );
 
-  const bloodPressure =
-    formData.bloodPressure || (typeof examination.tekananDarah === 'string' ? examination.tekananDarah : '');
-  const gestationalAge =
-    formData.gestationalAge || (typeof examination.usiaKehamilan === 'string' ? examination.usiaKehamilan : '');
-  const lila = formData.lila || (typeof examination.lila === 'string' ? examination.lila : '');
-  const bloodSugar = formData.bloodSugar || (typeof examination.gulaDarah === 'string' ? examination.gulaDarah : '');
-  const pulseRate = formData.pulseRate || (typeof examination.denyutNadi === 'string' ? examination.denyutNadi : '');
+  const avatarUrl = resolveAvatarUrl(
+    queue.peserta,
+    examination,
+    queue,
+  );
 
-  const immunizationType =
-    formData.immunizationType || (typeof examination.jenisImunisasi === 'string' ? examination.jenisImunisasi : '');
-  const immunizationDose =
-    formData.immunizationDose || (typeof examination.dosisKe === 'string' ? examination.dosisKe : '');
-  const ttImmunization =
-    formData.ttImmunization || (typeof examination.imunisasiTT === 'string' ? examination.imunisasiTT : '');
-  const ttdSupplement =
-    formData.ttdSupplement || (typeof examination.pemberianTTD === 'string' ? examination.pemberianTTD : '');
-  const chiefComplaint =
-    formData.chiefComplaint || (typeof examination.keluhanUtama === 'string' ? examination.keluhanUtama : '');
-  const medicalHistory =
-    formData.medicalHistory || (typeof examination.riwayatPenyakit === 'string' ? examination.riwayatPenyakit : '');
+  const weight = getText(
+    formData,
+    examination,
+    'weight',
+    'beratBadan',
+  );
+
+  const height = getText(
+    formData,
+    examination,
+    'height',
+    'tinggiBadan',
+  );
+
+  const headCircumference = getText(
+    formData,
+    examination,
+    'headCircumference',
+    'lingkarKepala',
+  );
+
+  const growthStatus = getText(
+    formData,
+    examination,
+    'growthStatus',
+    'statusPertumbuhan',
+  );
+
+  const bloodPressure = getBloodPressure(
+    formData,
+    examination,
+  );
+
+  const gestationalAge = getText(
+    formData,
+    examination,
+    'gestationalAge',
+    'usiaKehamilan',
+  );
+
+  const lila = getText(
+    formData,
+    examination,
+    'lila',
+    'lingkarLenganAtas',
+  );
+
+  const immunizationType = getText(
+    formData,
+    examination,
+    'immunizationType',
+    'jenisVaksin',
+  );
+
+  const immunizationDose = getText(
+    formData,
+    examination,
+    'immunizationDose',
+    'dosisKe',
+  );
+
+  const ttImmunization = getText(
+    formData,
+    examination,
+    'ttImmunization',
+    'imunisasiTT',
+  );
+
+  const ttdSupplement = getText(
+    formData,
+    examination,
+    'ttdSupplement',
+    'jumlahTTD',
+  );
+
+  const pmt =
+    formData.pmt === 'true'
+      ? 'Ya'
+      : formData.pmt === 'false'
+        ? 'Tidak'
+        : getBooleanText(examination.pemberianPMT);
+
+  const bloodSugar = getText(
+    formData,
+    examination,
+    'bloodSugar',
+    'gulaDarah',
+  );
+
+  const pulseRate = getText(
+    formData,
+    examination,
+    'pulseRate',
+    'denyutNadi',
+  );
+
+  const uricAcid = getText(
+    formData,
+    examination,
+    'uricAcid',
+    'asamUrat',
+  );
+
+  const chiefComplaint = getText(
+    formData,
+    examination,
+    'chiefComplaint',
+    'keluhanUtama',
+  );
+
+  const medicalHistory = getText(
+    formData,
+    examination,
+    'medicalHistory',
+    'riwayatPenyakit',
+  );
 
   const notes =
-    formData.notes ||
-    (typeof examination.catatan === 'string' && examination.catatan) ||
-    'Pertumbuhan sesuai usia tidak ada keluhan';
+    getText(
+      formData,
+      examination,
+      'notes',
+      'catatan',
+    ) || '-';
 
-  const backHref = queryPesertaId ? '/rekapitulasi' : '/pendaftaran-antrean';
+  const statusBadgeText =
+    growthStatus ||
+    (categoryKey === 'BALITA'
+      ? 'Belum diisi'
+      : String(
+          examination.statusPemeriksaan ?? 'Selesai',
+        ));
+
+  const backHref = queryPesertaId
+    ? '/rekapitulasi'
+    : '/pendaftaran-antrean';
+
+  // ==========================================
+  // TAMPILAN HASIL PEMERIKSAAN
+  // ==========================================
 
   return (
     <main className="min-h-screen bg-[#FAF9FC] px-4 py-6 sm:px-8">
       <div className="mx-auto max-w-4xl">
-        <h1 className="text-lg font-bold text-slate-900">Hasil dan Catatan Pemeriksaan</h1>
 
-        {/* Kartu Peserta */}
-        <section className="mt-4 flex items-center gap-4 rounded-2xl border border-slate-200/90 bg-white px-5 py-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-          <ParticipantPhoto name={queue.peserta.nama} avatarUrl={avatarUrl} size={52} />
+        <h1 className="text-lg font-bold text-slate-900">
+          Hasil dan Catatan Pemeriksaan
+        </h1>
+
+        {/* KARTU PESERTA */}
+
+        <section className="mt-4 flex items-center gap-4 rounded-2xl border border-slate-200/90 bg-white px-5 py-4 shadow-sm">
+          <ParticipantPhoto
+            name={queue.peserta.nama}
+            avatarUrl={avatarUrl}
+            size={52}
+          />
+
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-bold text-slate-900">{queue.peserta.nama}</h2>
-            <p className="text-xs text-slate-600">{formatSubtitle(queue, categoryKey)}</p>
-            <p className="mt-0.5 text-[11px] text-slate-400">No Antrean A-{queue.noAntrean}</p>
+            <h2 className="truncate text-sm font-bold text-slate-900">
+              {queue.peserta.nama}
+            </h2>
+
+            <p className="text-xs text-slate-600">
+              {formatSubtitle(queue, categoryKey)}
+            </p>
+
+            <p className="mt-0.5 text-[11px] text-slate-400">
+              No Antrean A-{queue.noAntrean}
+            </p>
           </div>
         </section>
 
-        {/* Kartu Hasil Pemeriksaan & Layanan/Skrining */}
-        <section className="mt-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-6">
-          <h2 className="text-sm font-bold text-slate-900">Hasil Pemeriksaan</h2>
+        {/* HASIL PEMERIKSAAN */}
+
+        <section className="mt-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm sm:p-6">
+
+          <h2 className="text-sm font-bold text-slate-900">
+            Hasil Pemeriksaan
+          </h2>
+
+          {/* ================================== */}
+          {/* BALITA */}
+          {/* ================================== */}
 
           {categoryKey === 'BALITA' && (
-            <div className="mt-3 max-w-xs space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-700">Berat Badan</span>
-                <span className="font-medium text-slate-900">{weight ? `${weight} kg` : '-'}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-700">Tinggi Badan</span>
-                <span className="font-medium text-slate-900">{height ? `${height} cm` : '-'}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-700">Lingkar Kepala</span>
-                <span className="font-medium text-slate-900">{headCircumference ? `${headCircumference} cm` : '-'}</span>
-              </div>
-            </div>
+            <>
+              <DetailSection title="Hasil Pengukuran">
+                <DetailRow
+                  label="Berat Badan"
+                  value={weight ? `${weight} kg` : '-'}
+                />
+
+                <DetailRow
+                  label="Tinggi Badan"
+                  value={height ? `${height} cm` : '-'}
+                />
+
+                <DetailRow
+                  label="Lingkar Kepala"
+                  value={
+                    headCircumference
+                      ? `${headCircumference} cm`
+                      : '-'
+                  }
+                />
+
+                <DetailRow
+                  label="Status Pertumbuhan"
+                  value={growthStatus}
+                />
+              </DetailSection>
+
+              <DetailSection title="Pemberian Imunisasi">
+                <DetailRow
+                  label="Jenis Imunisasi"
+                  value={immunizationType}
+                />
+
+                <DetailRow
+                  label="Dosis ke-"
+                  value={immunizationDose}
+                />
+              </DetailSection>
+            </>
           )}
+
+          {/* ================================== */}
+          {/* IBU HAMIL */}
+          {/* ================================== */}
 
           {categoryKey === 'IBU_HAMIL' && (
-            <div className="mt-3 max-w-xs space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-700">Berat Badan</span>
-                <span className="font-medium text-slate-900">{weight ? `${weight} kg` : '-'}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-700">Tinggi Badan</span>
-                <span className="font-medium text-slate-900">{height ? `${height} cm` : '-'}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-700">Tekanan Darah</span>
-                <span className="font-medium text-slate-900">{bloodPressure ? `${bloodPressure} mmHg` : '-'}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-700">Usia Kehamilan</span>
-                <span className="font-medium text-slate-900">{gestationalAge || '-'}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-700">LILA</span>
-                <span className="font-medium text-slate-900">{lila ? `${lila} cm` : '-'}</span>
-              </div>
-            </div>
+            <>
+              <DetailSection title="Hasil Pengukuran">
+                <DetailRow
+                  label="Berat Badan"
+                  value={weight ? `${weight} kg` : '-'}
+                />
+
+                <DetailRow
+                  label="Tinggi Badan"
+                  value={height ? `${height} cm` : '-'}
+                />
+
+                <DetailRow
+                  label="Tekanan Darah"
+                  value={
+                    bloodPressure
+                      ? `${bloodPressure} mmHg`
+                      : '-'
+                  }
+                />
+
+                <DetailRow
+                  label="Usia Kehamilan"
+                  value={
+                    gestationalAge
+                      ? `${gestationalAge} Minggu`
+                      : '-'
+                  }
+                />
+
+                <DetailRow
+                  label="Lingkar Lengan Atas (LILA)"
+                  value={lila ? `${lila} cm` : '-'}
+                />
+              </DetailSection>
+
+              <DetailSection title="Suplementasi dan Pelayanan">
+                <DetailRow
+                  label="Imunisasi TT"
+                  value={ttImmunization}
+                />
+
+                <DetailRow
+                  label="Jumlah Tablet Tambah Darah (TTD)"
+                  value={ttdSupplement}
+                />
+
+                <DetailRow
+                  label="Pemberian PMT"
+                  value={pmt}
+                />
+              </DetailSection>
+            </>
           )}
+
+          {/* ================================== */}
+          {/* LANSIA */}
+          {/* ================================== */}
 
           {categoryKey === 'LANSIA' && (
-            <div className="mt-3 max-w-xs space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-slate-700">Tekanan Darah</span>
-                <span className="font-medium text-slate-900">{bloodPressure ? `${bloodPressure} mmHg` : '-'}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-700">Berat Badan</span>
-                <span className="font-medium text-slate-900">{weight ? `${weight} kg` : '-'}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-700">Gula Darah</span>
-                <span className="font-medium text-slate-900">{bloodSugar || '-'}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-slate-700">Denyut Nadi</span>
-                <span className="font-medium text-slate-900">{pulseRate || '-'}</span>
-              </div>
-            </div>
+            <>
+              <DetailSection title="Hasil Pengukuran">
+                <DetailRow
+                  label="Tekanan Darah"
+                  value={
+                    bloodPressure
+                      ? `${bloodPressure} mmHg`
+                      : '-'
+                  }
+                />
+
+                <DetailRow
+                  label="Berat Badan"
+                  value={weight ? `${weight} kg` : '-'}
+                />
+
+                <DetailRow
+                  label="Gula Darah"
+                  value={
+                    bloodSugar
+                      ? `${bloodSugar} mg/dL`
+                      : '-'
+                  }
+                />
+
+                <DetailRow
+                  label="Denyut Nadi"
+                  value={
+                    pulseRate
+                      ? `${pulseRate} kali/menit`
+                      : '-'
+                  }
+                />
+
+                <DetailRow
+                  label="Asam Urat"
+                  value={
+                    uricAcid
+                      ? `${uricAcid} mg/dL`
+                      : '-'
+                  }
+                />
+              </DetailSection>
+
+              <DetailSection title="Skrining Kesehatan">
+                <DetailRow
+                  label="Keluhan Utama"
+                  value={chiefComplaint}
+                />
+
+                <DetailRow
+                  label="Riwayat Penyakit"
+                  value={medicalHistory}
+                />
+              </DetailSection>
+            </>
           )}
 
-          {/* Badge Status */}
-          <div className="mt-4">
-            <p className="text-xs font-bold text-slate-900">Status</p>
+          {/* STATUS */}
+
+          <div className="mt-6 border-t border-slate-100 pt-4">
+            <p className="text-xs font-bold text-slate-900">
+              Status Pemeriksaan
+            </p>
+
             <span className="mt-2 inline-flex rounded-full bg-[#84D668] px-4 py-1 text-xs font-semibold text-white">
-              {statusBadgeText}
+              {String(
+                examination.statusPemeriksaan ?? 'SELESAI',
+              )}
             </span>
           </div>
-
-          {/* Bagian Sekunder per Kategori */}
-          {categoryKey === 'BALITA' && (
-            <div className="mt-6">
-              <h3 className="text-sm font-bold text-slate-900">Pemberian Imunisasi</h3>
-              {(immunizationType || immunizationDose) && (
-                <p className="mt-2 text-xs text-slate-700">
-                  {immunizationType} {immunizationDose ? `· Dosis ke-${immunizationDose}` : ''}
-                </p>
-              )}
-            </div>
-          )}
-
-          {categoryKey === 'IBU_HAMIL' && (
-            <div className="mt-6">
-              <h3 className="text-sm font-bold text-slate-900">Suplementasi & Pelayanan</h3>
-              <p className="mt-2 text-xs text-slate-700">
-                Imunisasi TT: {ttImmunization || '-'} · TTD: {ttdSupplement || '-'}
-              </p>
-            </div>
-          )}
-
-          {categoryKey === 'LANSIA' && (
-            <div className="mt-6">
-              <h3 className="text-sm font-bold text-slate-900">Skrining Kesehatan</h3>
-              <p className="mt-2 text-xs text-slate-700">
-                Keluhan Utama: {chiefComplaint || '-'} · Riwayat Penyakit: {medicalHistory || '-'}
-              </p>
-            </div>
-          )}
         </section>
 
-        {/* Kartu Catatan */}
-        <section className="mt-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-6">
-          <h2 className="text-sm font-bold text-slate-900">Catatan</h2>
-          <p className="mt-2 text-xs leading-relaxed text-slate-700">{notes}</p>
+        {/* CATATAN */}
+
+        <section className="mt-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm sm:p-6">
+          <h2 className="text-sm font-bold text-slate-900">
+            Catatan Pemeriksaan
+          </h2>
+
+          <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-slate-700">
+            {notes}
+          </p>
         </section>
 
-        {/* Tombol Kembali */}
+        {/* TOMBOL KEMBALI */}
+
         <div className="mt-6 flex justify-end">
           <Link
             href={backHref}
@@ -456,7 +930,13 @@ function HasilPemeriksaanContent({ id: propId }: HasilPemeriksaanProps) {
   );
 }
 
-export default function HasilPemeriksaan(props: HasilPemeriksaanProps) {
+// ==========================================
+// EXPORT KOMPONEN
+// ==========================================
+
+export default function HasilPemeriksaan(
+  props: HasilPemeriksaanProps,
+) {
   return (
     <Suspense
       fallback={
