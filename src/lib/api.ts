@@ -1,15 +1,21 @@
+
 export type ApiResponse<T> = {
   success: boolean;
   message: string;
   data: T;
-  meta?: { page: number; limit: number; total: number; totalPages: number };
+  meta?: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 };
 
 export type ApiUser = {
   id: string;
   name: string;
   email: string;
-  role: 'ADMIN' | 'KADER';
+  role: 'ADMIN' | 'SUPER_ADMIN' | 'USER';
 };
 
 export type Category = 'BALITA' | 'IBU_HAMIL' | 'LANSIA';
@@ -33,7 +39,10 @@ export type Schedule = {
   lokasi: string;
   deskripsi: string | null;
   status: 'MENDATANG' | 'BERJALAN' | 'SELESAI';
-  _count?: { antrean: number; pemeriksaan: number };
+  _count?: {
+    antrean: number;
+    pemeriksaan: number;
+  };
 };
 
 export type QueueRecord = {
@@ -138,7 +147,10 @@ export async function apiRequest<T>(
     | null;
 
   if (!response.ok || !result?.success) {
-    const detail = result?.details?.map((item) => item.message).join(', ');
+    const detail = result?.details
+      ?.map((item) => item.message)
+      .join(', ');
+
     throw new ApiError(
       detail || result?.message || 'Permintaan gagal',
       response.status,
@@ -148,7 +160,10 @@ export async function apiRequest<T>(
   // Menyimpan token jika backend mengirimkannya
   const receivedToken = result.token ?? result.data?.token;
 
-  if (typeof receivedToken === 'string' && receivedToken.length > 0) {
+  if (
+    typeof receivedToken === 'string' &&
+    receivedToken.length > 0
+  ) {
     saveToken(receivedToken);
   }
 
