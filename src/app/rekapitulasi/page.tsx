@@ -1,5 +1,5 @@
-import RekapitulasiPage from '../../components/rekapitulasi-page';
+import Rekapitulasi from './components/rekapitulasi';
 
-export default function KaderRekapitulasiPage() {
-  return <RekapitulasiPage />;
+export default function RekapitulasiPage() {
+  return <Rekapitulasi />;
 }

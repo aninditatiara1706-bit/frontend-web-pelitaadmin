@@ -1,14 +1,74 @@
-import type { ApiResponse, Category } from '../types/api';
 
-export type {
-  ApiResponse,
-  ApiUser,
-  Category,
-  Examination,
-  Participant,
-  QueueRecord,
-  Schedule,
-} from '../types/api';
+export type ApiResponse<T> = {
+  success: boolean;
+  message: string;
+  data: T;
+  meta?: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+};
+
+export type ApiUser = {
+  id: string;
+  name: string;
+  email: string;
+  role: 'ADMIN' | 'SUPER_ADMIN' | 'USER';
+};
+
+export type Category = 'BALITA' | 'IBU_HAMIL' | 'LANSIA';
+
+export type Participant = {
+  id: string;
+  nik: string;
+  nama: string;
+  tanggalLahir: string;
+  jenisKelamin: 'LAKI_LAKI' | 'PEREMPUAN';
+  kategori: Category;
+  alamat: string;
+  noTelepon: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type Schedule = {
+  id: string;
+  tanggal: string;
+  lokasi: string;
+  deskripsi: string | null;
+  status: 'MENDATANG' | 'BERJALAN' | 'SELESAI';
+  _count?: {
+    antrean: number;
+    pemeriksaan: number;
+  };
+};
+
+export type QueueRecord = {
+  id: string;
+  noAntrean: number;
+  pesertaId: string;
+  jadwalId: string;
+  status: 'MENUNGGU' | 'DIPERIKSA' | 'SELESAI' | 'BATAL';
+  tanggal: string;
+  peserta: Participant;
+  jadwal: Schedule;
+};
+
+export type Examination = {
+  id: string;
+  pesertaId: string;
+  jadwalId: string;
+  tanggalPemeriksaan: string;
+  tinggiBadan: string | number | null;
+  beratBadan: string | number | null;
+  lingkarKepala: string | number | null;
+  catatan: string | null;
+  statusPemeriksaan: 'SELESAI' | 'BELUM_DIPERIKSA';
+  peserta: Participant;
+  jadwal: Schedule;
+};
 
 export class ApiError extends Error {
   constructor(
@@ -20,9 +80,9 @@ export class ApiError extends Error {
   }
 }
 
-const configuredApiBaseUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
-const apiBaseUrl = configuredApiBaseUrl ||
-  (process.env.NODE_ENV === 'development' ? 'http://localhost:4000/api' : '');
+const apiBaseUrl =
+  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, '') ??
+  'http://localhost:4000/api';
 
 // Mengambil token JWT yang tersimpan
 function getToken(): string | null {
@@ -48,16 +108,6 @@ export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<ApiResponse<T>> {
-  if (!apiBaseUrl) {
-    throw new Error('NEXT_PUBLIC_API_URL harus diatur saat build frontend untuk menunjuk ke URL backend.');
-  }
-  if (process.env.NODE_ENV === 'production' && !apiBaseUrl.startsWith('https://')) {
-    throw new Error('NEXT_PUBLIC_API_URL di production harus menggunakan HTTPS.');
-  }
-  if (!apiBaseUrl.endsWith('/api')) {
-    throw new Error('NEXT_PUBLIC_API_URL harus menunjuk ke base path backend yang berakhiran /api.');
-  }
-
   let response: Response;
   const headers = new Headers(options.headers);
 
@@ -97,8 +147,10 @@ export async function apiRequest<T>(
     | null;
 
   if (!response.ok || !result?.success) {
-    if (response.status === 401 && path !== '/auth/login') removeToken();
-    const detail = result?.details?.map((item) => item.message).join(', ');
+    const detail = result?.details
+      ?.map((item) => item.message)
+      .join(', ');
+
     throw new ApiError(
       detail || result?.message || 'Permintaan gagal',
       response.status,
@@ -108,7 +160,10 @@ export async function apiRequest<T>(
   // Menyimpan token jika backend mengirimkannya
   const receivedToken = result.token ?? result.data?.token;
 
-  if (typeof receivedToken === 'string' && receivedToken.length > 0) {
+  if (
+    typeof receivedToken === 'string' &&
+    receivedToken.length > 0
+  ) {
     saveToken(receivedToken);
   }
 

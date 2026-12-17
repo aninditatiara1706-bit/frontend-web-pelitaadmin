@@ -1,3 +1,6 @@
+
+export type UserRole = 'ADMIN' | 'SUPER_ADMIN';
+
 export type ApiResponse<T> = {
   success: boolean;
   message: string;
@@ -9,7 +12,7 @@ export type ApiUser = {
   id: string;
   name: string;
   email: string;
-  role: 'ADMIN' | 'KADER';
+  role: UserRole;
 };
 
 export type Category = 'BALITA' | 'IBU_HAMIL' | 'LANSIA';
