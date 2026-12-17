@@ -9,7 +9,8 @@ datasource db {
 
 enum Role {
   ADMIN
-  KADER
+  SUPER_ADMIN
+  USER
 }
 
 enum JenisKelamin {
@@ -46,7 +47,7 @@ model User {
   name         String
   email        String   @unique
   passwordHash String   @map("password_hash")
-  role         Role     @default(KADER)
+  role         Role     @default(USER)
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
